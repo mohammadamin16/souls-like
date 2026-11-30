@@ -1,5 +1,13 @@
 Stone color, OpenGL normal and roughness maps derived from Rock Surface, Poly Haven (CC0).
 https://polyhaven.com/a/rock_surface
 
-Sky panorama cropped and regraded from Kloppenheim 07 Pure Sky, Poly Haven (CC0).
-https://polyhaven.com/a/kloppenheim_07_puresky
+Cloud atlas derived from Approaching Storm and Mud Road Pure Sky, Poly Haven (CC0).
+The red and green channels contain independently graded photographic cloud layers.
+Blue contains an original offline volume bake of the low rain banks and their optical coverage.
+https://polyhaven.com/a/approaching_storm
+https://polyhaven.com/a/mud_road_puresky
+
+Pavement fracture detail uses Rock Boulder Cracked, Poly Haven (CC0).
+https://polyhaven.com/a/rock_boulder_cracked
+
+Ornamental acanthus, intertwined rope, and beaded molding relief designed for this arena.
