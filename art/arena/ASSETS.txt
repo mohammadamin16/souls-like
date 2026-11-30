@@ -1,0 +1,5 @@
+Stone color, OpenGL normal and roughness maps derived from Rock Surface, Poly Haven (CC0).
+https://polyhaven.com/a/rock_surface
+
+Sky panorama cropped and regraded from Kloppenheim 07 Pure Sky, Poly Haven (CC0).
+https://polyhaven.com/a/kloppenheim_07_puresky

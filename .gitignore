@@ -1,0 +1,5 @@
+.godot/
+.local/
+._*
+.DS_Store
+build/
