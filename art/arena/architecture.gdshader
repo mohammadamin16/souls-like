@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://art/arena/cloud_shelter.gdshaderinc"
 uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stone_rough : repeat_enable, filter_linear_mipmap;
@@ -38,7 +39,10 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = .68 + .24*texture(stone_rough,UV).r;
 	SPECULAR = .24;
+	float shelter = storm_sector(world_pos.xz);
+	vec3 ambient_stone = overcast_stone(ALBEDO,surface_n,shelter);
+	ALBEDO *= mix(vec3(1.0),vec3(.76,.81,.86),shelter);
 	float fire = smoothstep(.10,.91,COLOR.b);
 	float flutter = .95 + .05*sin(TIME*3.3+world_pos.x);
-	EMISSION = vec3(.63,.14,.024)*pow(fire,1.6)*flutter + vec3(1.0,.88,.68)*ambient_cut;
+	EMISSION = vec3(.63,.14,.024)*pow(fire,1.6)*flutter + vec3(1.0,.88,.68)*ambient_cut + ambient_stone;
 }

@@ -47,6 +47,12 @@ void sky() {
 	storm = mix(storm, vec3(0.447, 0.433, 0.365), (1.0 - smoothstep(-0.12, 0.095, elevation)) * 0.65);
 	storm = mix(storm, vec3(0.14, 0.146, 0.128), smoothstep(1.24, 1.55, elevation));
 	storm = mix(storm, vec3(0.33, 0.325, 0.29), 1.0 - smoothstep(-0.29, -0.10, elevation));
+	// Cooler light below the cloud shelf gives the covered quarter a pale horizon.
+	float northeast = smoothstep(0.66,0.87,dot(direction.xz,vec2(.8,-.6)));
+	float shelf = northeast*(1.0-smoothstep(.06,.57,elevation));
+	float horizon_light = .20+.40*(1.0-smoothstep(.025,.24,elevation));
+	storm = mix(storm,vec3(dot(storm,vec3(.27,.58,.15)))*vec3(.98,1.01,1.045) +
+		vec3(.048,.052,.054)*horizon_light, shelf*.87);
 	// Only the patch surrounding the distant strike catches its reflected light.
 	vec3 flash_normal = flash_direction / max(length(flash_direction), 0.001);
 	float angle_cos = dot(direction, flash_normal);

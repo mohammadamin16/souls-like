@@ -1,5 +1,8 @@
 extends Node3D
 
+## Local ground and fog lighting, on the same clock as the visible strike.
+signal illumination_changed(world_position: Vector3, intensity: float)
+
 var lines := MeshInstance3D.new()
 var flash := OmniLight3D.new()
 var timer := -1.0
@@ -38,6 +41,7 @@ func reset() -> void:
 	visible = false
 	lines.mesh = null
 	flash.light_energy = 0.0
+	illumination_changed.emit(global_position,0.0)
 
 func mark(point: Vector3, delay: float) -> void:
 	global_position = Vector3(point.x, 0.09, point.z)
@@ -120,6 +124,11 @@ func draw_effect() -> void:
 		mesh_now.surface_end()
 	flash.light_energy = 8.0 * exp(-after * 9.0) if burst else 0.3 + 1.3 * progress * progress
 	lines.mesh = mesh_now
+	var illumination := 0.035 * progress * progress
+	if burst:
+		illumination = 0.72 * exp(-after*13.0) + 0.28 * exp(-after*5.5)
+		illumination *= 1.0-smoothstep(0.30,0.42,after)
+	illumination_changed.emit(global_position,illumination)
 
 func quad(target: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3, mapped := false) -> void:
 	var vertices := [a,b,c,a,c,d]

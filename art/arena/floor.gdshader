@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://art/arena/cloud_shelter.gdshaderinc"
 
 uniform sampler2D rock : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stone_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -7,10 +8,14 @@ uniform sampler2D stone_rough : repeat_enable, filter_linear_mipmap;
 uniform sampler2D fracture : repeat_enable, filter_linear_mipmap_anisotropic;
 // RG records chisel slopes, B the raised relief, A the soot caught in undercuts.
 uniform sampler2D carving : repeat_enable, filter_linear_mipmap_anisotropic;
-varying vec2 floor_pos;
+uniform vec3 strike_position = vec3(0.0);
+uniform float strike_energy : hint_range(0.0, 1.0) = 0.0;
+varying vec3 world_point;
+varying vec3 slab_normal;
 
 void vertex() {
-	floor_pos = VERTEX.xz;
+	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	slab_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
 float seed(vec2 id) {
@@ -20,11 +25,12 @@ float seed(vec2 id) {
 }
 
 void fragment() {
-	vec2 p = floor_pos;
+	vec2 p = world_point.xz;
 	float radius = max(.001,length(p));
 	if (radius>34.75) { discard; }
 	vec2 radial = p/radius;
 	vec2 along = vec2(-radial.y,radial.x);
+	float sector = storm_sector(p);
 	vec2 dx = dFdx(p);
 	vec2 dy = dFdy(p);
 	float theta = atan(p.y,p.x)/TAU+.5;
@@ -141,11 +147,56 @@ void fragment() {
 	float grit_detail = 1.-smoothstep(.014,.057,footprint);
 	float gravel = mix(.16,(1.-smoothstep(.12,.45,length(crumb*vec2(1.17,.82))))*seed(cell+13.),grit_detail);
 	vec3 packing = vec3(.055,.045,.037)*(.66+.66*granularity)+vec3(.089,.075,.059)*gravel;
-	ALBEDO = mix(stone,packing,dust*.96);
-	ROUGHNESS = mix(rough,.94,dust);
-	ROUGHNESS = mix(ROUGHNESS,max(.72,ROUGHNESS),smoothstep(.04,.22,footprint));
-	SPECULAR = mix(.34,.45,damp);
-	AO = mix(1.,.62,dust)*(.82+.18*geology.a);
+	vec3 color = mix(stone,packing,dust*.96);
+	float finish = mix(rough,.94,dust);
+	float wet_specular = mix(.34,.45,damp);
 	vec2 relief_slope = mix(slope,crumb*.34*gravel*grit_detail,dust*.85);
-	NORMAL = normalize(mat3(VIEW_MATRIX)*vec3(-relief_slope.x,1.,-relief_slope.y));
+
+	vec3 glint = vec3(0.0);
+	if (sector > 0.0) {
+		// Water gathers on the shoulders of a joint. The highest slab faces stay dry.
+		float ledge = 1.0-smoothstep(.02,.16,abs(bevel-.04));
+		float hollow = smoothstep(.25,.72,1.-geology.r);
+		float runoff = smoothstep(.40,.76,weather*.68+(1.-pits)*.32);
+		float water = smoothstep(.30,.79,runoff*(.84*ledge + .46*hollow*hollow));
+		float ash = smoothstep(.30,.67,weather)*(1.-water)*smoothstep(.04,.91,dust);
+		vec3 carbon = color*vec3(.65,.73,.77);
+		carbon *= 1.-water*.27;
+		carbon = mix(carbon,vec3(.095,.093,.085)*(.81+granularity*.53),ash*.65);
+		color = mix(color,carbon,sector);
+		finish = mix(finish,mix(.96,.48,water),sector);
+		wet_specular = mix(wet_specular,mix(.025,.22,water),sector);
+		relief_slope *= 1.-sector*(.47+water*.24);
+
+		// Approximate the vertical bolt reflected in the irregular water film.
+		// Its glint shifts across the joints as the eye moves past the grounded strike.
+		if (strike_energy > .001) {
+			vec3 eye_offset = CAMERA_POSITION_WORLD-world_point;
+			vec3 to_eye = eye_offset/max(.001,length(eye_offset));
+			vec3 wet_slope = vec3(-relief_slope.x,0.,-relief_slope.y);
+			vec3 wet_normal = normalize(slab_normal+.46*(wet_slope-slab_normal*dot(wet_slope,slab_normal)));
+			vec3 reflected = reflect(-to_eye,wet_normal);
+			vec2 to_bolt = strike_position.xz-p;
+			float distance_to_bolt = length(to_bolt);
+			vec2 direction = reflected.xz/max(.001,length(reflected.xz));
+			float along_ray = dot(direction,to_bolt);
+			float miss = abs(to_bolt.x*direction.y-to_bolt.y*direction.x);
+			float spread = .33+.085*distance_to_bolt;
+			float line = exp(-miss*miss/(spread*spread))*smoothstep(-.20,.65,along_ray);
+			float reflected_height = reflected.y*along_ray/max(.05,length(reflected.xz));
+			line *= smoothstep(-.2,.5,reflected_height)*(1.-smoothstep(8.,19.,reflected_height));
+			float pool = exp(-.18*distance_to_bolt);
+			float rim = smoothstep(.04,.62,length(slab_normal.xz));
+			float contact = (water*(.18+line*3.75) + rim*.48)*pool;
+			glint = vec3(1.0,.23,.075)*contact*sector*strike_energy;
+		}
+	}
+	ALBEDO = color * (1.0 - 0.22 * sector);
+	EMISSION = overcast_stone(color,slab_normal,sector) + glint;
+	ROUGHNESS = mix(finish,max(.72,finish),smoothstep(.04,.22,footprint)*(1.-.76*sector));
+	SPECULAR = wet_specular;
+	AO = mix(1.,.62,dust)*(.82+.18*geology.a);
+	vec3 tangent_slope = vec3(-relief_slope.x,0.,-relief_slope.y);
+	tangent_slope -= slab_normal * dot(tangent_slope,slab_normal);
+	NORMAL = normalize(mat3(VIEW_MATRIX)*(slab_normal+tangent_slope));
 }

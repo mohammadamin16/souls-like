@@ -64,7 +64,9 @@ var gamepad := false
 
 func _ready() -> void:
 	bind_controls()
-	add_child(Arena.new())
+	var arena := Arena.new()
+	add_child(arena)
+	lightning.illumination_changed.connect(arena.set_strike_light)
 	var floor_body := StaticBody3D.new()
 	var floor_shape := CollisionShape3D.new()
 	var slab := CylinderShape3D.new()

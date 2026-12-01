@@ -2,6 +2,7 @@ extends Node3D
 
 const Colonnade := preload("res://art/arena/colonnade.gd")
 const DistantLightning := preload("res://art/arena/weather/distant_lightning.gd")
+const WornRings := preload("res://art/arena/worn_rings.gd")
 const Weather := preload("res://art/arena/weather.gd")
 const STONE := preload("res://art/arena/architecture.gdshader")
 const FLOOR := preload("res://art/arena/floor.gdshader")
@@ -13,25 +14,53 @@ const CLOUDS := preload("res://art/arena/cloud_cover.jpg")
 const CARVING := preload("res://art/arena/pavement_carving.png")
 const FRACTURE := preload("res://art/arena/pavement_fracture.png")
 
+var floor_surface: ShaderMaterial
+var weather := Weather.new()
+var reflected_flash := OmniLight3D.new()
+
 func _ready() -> void:
 	_environment()
-	var surface := _stone_material(FLOOR)
-	surface.set_shader_parameter("carving",CARVING)
-	surface.set_shader_parameter("fracture",FRACTURE)
+	floor_surface = _stone_material(FLOOR)
+	floor_surface.set_shader_parameter("carving",CARVING)
+	floor_surface.set_shader_parameter("fracture",FRACTURE)
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(70,70)
-	floor_mesh.material = surface
+	floor_mesh.material = floor_surface
 	var floor_instance := MeshInstance3D.new()
 	floor_instance.name = "Processional pavement"
 	floor_instance.mesh = floor_mesh
 	floor_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(floor_instance)
 
+	var lifted := WornRings.new()
+	add_child(lifted)
+	lifted.build(floor_surface)
 	var ring := Colonnade.new()
 	ring.name = "Carved perimeter"
 	add_child(ring)
 	ring.build(_stone_material(STONE))
-	add_child(Weather.new())
+	add_child(weather)
+	# A high, brief bounce lets the lower shafts catch the same flash as the wet ground.
+	reflected_flash.name = "Scattered lightning"
+	reflected_flash.light_color = Color("#ff7344")
+	reflected_flash.omni_range = 23.0
+	reflected_flash.omni_attenuation = 1.28
+	reflected_flash.light_specular = 0.64
+	reflected_flash.light_energy = 0.0
+	reflected_flash.hide()
+	add_child(reflected_flash)
+
+func set_strike_light(world_position: Vector3, intensity: float) -> void:
+	var horizontal := Vector2(world_position.x,world_position.z)
+	var facing := horizontal.normalized().dot(Vector2(0.8,-0.6))
+	var sector := smoothstep(0.64,0.81,facing) * smoothstep(2.0,7.0,horizontal.length())
+	var strength := intensity * sector
+	floor_surface.set_shader_parameter("strike_position",world_position)
+	floor_surface.set_shader_parameter("strike_energy",strength)
+	weather.set_strike_light(world_position,strength)
+	reflected_flash.visible = strength > 0.001
+	reflected_flash.global_position = world_position + Vector3.UP*3.2
+	reflected_flash.light_energy = strength * 9.0
 
 func _stone_material(shader: Shader) -> ShaderMaterial:
 	var result := ShaderMaterial.new()
